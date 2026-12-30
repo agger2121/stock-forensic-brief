@@ -1,0 +1,26 @@
+# API 키 및 비밀 환경변수 (절대 외부 유출 금지)
+.env
+.env.local
+.env.*
+!.env.example
+
+# 파이썬 가상환경 및 캐시 파일
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 수집된 원본·가공 데이터 및 생성된 리포트 (폴더 구조용 .gitkeep만 유지)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+output/*
+!output/.gitkeep
+
+# OS 및 에디터 임시 파일
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,89 @@
+name: Weekly Stock Forensic Brief
+
+on:
+  schedule:
+    # 매주 금요일 한국 시간(KST, UTC+9) 오후 5시 30분 자동 실행 (장 마감·수급 확정 후)
+    - cron: "30 8 * * 5"
+  workflow_dispatch:
+    inputs:
+      refresh:
+        description: "캐시를 무시하고 OpenDART·시세를 새로 수집할지 여부 (--refresh)"
+        required: false
+        default: false
+        type: boolean
+
+# GitHub Pages 배포를 위한 최소 필수 권한
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 중복 배포 충돌 방지
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  run-forensic-brief:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: 1. 저장소 코드 내려받기
+        uses: actions/checkout@v4
+
+      - name: 2. Python 3.12 환경 세팅
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: 3. 필수 파이썬 패키지 설치
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 4. 전체 관심종목 일괄 분석 및 대시보드 생성 (main.py --all)
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FLOW_PROVIDER: naver
+        run: |
+          if [ "${{ inputs.refresh }}" = "true" ]; then
+            python main.py --all --refresh
+          else
+            python main.py --all
+          fi
+          # 한글 파일명과 HTML이 변환 없이 그대로 열리도록 .nojekyll 생성
+          touch output/.nojekyll
+
+      - name: 5. 생성된 리포트 및 종합 대시보드 보관 (Artifact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forensic-reports-${{ github.run_number }}
+          path: output/
+          retention-days: 30
+
+      - name: 6. GitHub Pages 환경 구성
+        uses: actions/configure-pages@v5
+
+      - name: 7. output/ 폴더를 웹 배포용 패키지로 업로드
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "output"
+
+      - name: 8. GitHub Pages 무료 웹 대시보드 자동 배포
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: 9. 텔레그램 주간 요약 알림 전송 (Secrets 설정 시 자동 발송)
+        if: success()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DASHBOARD_URL: ${{ steps.deployment.outputs.page_url }}
+        run: python modules/telegram_notifier.py

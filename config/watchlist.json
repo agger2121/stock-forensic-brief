@@ -1,0 +1,37 @@
+{
+  "watchlist": [
+    {
+      "ticker": "257720",
+      "name": "실리콘투",
+      "market": "KOSDAQ",
+      "yf_symbol": "257720.KQ",
+      "industry": "distribution_export",
+      "search_query": "실리콘투",
+      "include_lease_in_debt": true,
+      "enabled": true,
+      "memo": "Phase 1 MVP 검증 대상 (K-뷰티 글로벌 유통·수출)"
+    },
+    {
+      "ticker": "005930",
+      "name": "삼성전자",
+      "market": "KOSPI",
+      "yf_symbol": "005930.KS",
+      "industry": "semiconductor_mfg",
+      "search_query": "삼성전자",
+      "include_lease_in_debt": true,
+      "enabled": true,
+      "memo": "다중 업종 확장 테스트 (코스피·반도체·첨단 제조)"
+    },
+    {
+      "ticker": "214450",
+      "name": "파마리서치",
+      "market": "KOSDAQ",
+      "yf_symbol": "214450.KQ",
+      "industry": "bio_healthcare",
+      "search_query": "파마리서치",
+      "include_lease_in_debt": true,
+      "enabled": true,
+      "memo": "Phase 2 다중 업종 확장 테스트 (코스닥·바이오·에스테틱 헬스케어)"
+    }
+  ]
+}
