@@ -207,7 +207,7 @@ def _build_prompt(snapshot: dict[str, Any]) -> str:
 3. **과장·지어내기 금지**: 직전 분기 대비 눈에 띄는 변화나 리스크가 없는 항목은 억지로 위험 요소를 만들지 말고 `특이사항 없음`으로 기재하세요.
 4. **결측값 존중**: `null`이거나 수집 실패로 표시된 항목(예: `ev_ebitda: null`)은 절대 추측하지 말고 `"데이터 미확보"`로 표기하세요.
 5. **교차 분석 필수**: 펀더멘털(실적·주석) 방향성과 시장 반응(주가·차트·외국인/기관 수급)이 일치하는지, 괴리(엇박자)가 발생하고 있는지 반드시 해석하세요.
-6. **출력 형식**: 순수 Markdown 본문만 출력하세요 (코드 블록 ```markdown 으로 감싸지 마세요). HTML 태그는 쓰지 마세요.
+6. **출력 형식**: 순수 Markdown 본문만 출력하세요 (코드 블록 ```markdown 으로 감싸지 마세요). HTML 태그는 쓰지 마세요. 모든 Markdown 표(`| ... |`)의 바로 위와 아래에는 반드시 빈 줄을 1줄씩 넣고, 표 행 앞에 들여쓰기를 하지 마세요.
 
 [업종 특화 집중 점검 포인트 ({meta['industry_label']})]
 {focus_points}
@@ -292,6 +292,45 @@ def _call_gemini_with_backoff(prompt: str) -> str:
     raise RuntimeError(f"Gemini API 호출 실패: {last_err}")
 
 
+def _normalize_markdown_tables(md_text: str) -> str:
+    """
+    AI가 표(| ... |) 위아래에 빈 줄을 누락하거나 리스트 아래에 들여쓰기해
+    Python-Markdown tables 파서가 표를 인식하지 못하는 현상을 원천 방지한다.
+    """
+    sep_pat = re.compile(r"^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$")
+    lines = md_text.splitlines()
+    out: list[str] = []
+    in_table = False
+
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        is_pipe_row = "|" in stripped and (stripped.startswith("|") or stripped.endswith("|") or stripped.count("|") >= 2)
+        next_is_sep = (i + 1 < len(lines)) and bool(sep_pat.match(lines[i + 1]))
+
+        if not in_table and is_pipe_row and next_is_sep:
+            # 표 시작: 앞줄이 빈 줄이 아니면 빈 줄 강제 삽입
+            if out and out[-1].strip() != "":
+                out.append("")
+            out.append(stripped)
+            in_table = True
+            continue
+
+        if in_table:
+            if is_pipe_row or sep_pat.match(stripped):
+                out.append(stripped)
+            else:
+                # 표 종료: 표 바로 뒤에 빈 줄이 없으면 삽입
+                if stripped != "":
+                    out.append("")
+                out.append(line)
+                in_table = False
+            continue
+
+        out.append(line)
+
+    return "\n".join(out)
+
+
 def _render_html_from_markdown(
     md_text: str,
     title: str,
@@ -303,8 +342,9 @@ def _render_html_from_markdown(
     with open(template_path, "r", encoding="utf-8") as f:
         template = f.read()
 
+    normalized_md = _normalize_markdown_tables(md_text)
     body_html = markdown.markdown(
-        md_text,
+        normalized_md,
         extensions=["tables", "fenced_code", "nl2br"],
     )
 
