@@ -53,7 +53,8 @@ def _find_latest_output_file(ticker: str, ext: str) -> Path | None:
 
 def _parse_signals_from_markdown(md_path: Path | None) -> dict[str, dict[str, str]]:
     """
-    AI 리포트(.md)의 '4대 축 신호등 표'에서 각 축의 신호등(🟢 양호 / 🟡 주의 / 🔴 위험)과 핵심 근거를 추출한다.
+    AI 리포트(.md)의 '## 1. 핵심 요약' 내 '4대 축 신호등 표'에서만
+    각 축의 신호등(🟢 양호 / 🟡 주의 / 🔴 위험)과 핵심 근거를 추출한다.
     """
     parsed: dict[str, dict[str, str]] = {}
     if not md_path or not md_path.exists():
@@ -69,6 +70,9 @@ def _parse_signals_from_markdown(md_path: Path | None) -> dict[str, dict[str, st
 
     for line in text.splitlines():
         stripped = line.strip()
+        # 2번 섹션(정량 재무) 이후의 다른 표(예: 4번 수급 표 헤더)는 절대 읽지 않음
+        if re.match(r"^##\s*2\.", stripped):
+            break
         if not stripped.startswith("|") or "---" in stripped:
             continue
         cols = [c.strip() for c in stripped.strip("|").split("|")]
@@ -77,16 +81,20 @@ def _parse_signals_from_markdown(md_path: Path | None) -> dict[str, dict[str, st
         axis_col, signal_col = cols[0], cols[1]
         reason_col = cols[2] if len(cols) >= 3 else ""
 
+        # 실제 신호등 값(양호/주의/위험)이 없는 일반 표 헤더 행은 무시
+        if "🟢" in signal_col or "양호" in signal_col:
+            level, label = "green", "🟢 양호"
+        elif "🟡" in signal_col or "주의" in signal_col:
+            level, label = "yellow", "🟡 주의"
+        elif "🔴" in signal_col or "위험" in signal_col:
+            level, label = "red", "🔴 위험"
+        else:
+            continue
+
         for key, keywords in axis_matchers.items():
+            if key in parsed:
+                continue
             if any(kw in axis_col for kw in keywords):
-                level = "none"
-                label = signal_col
-                if "🟢" in signal_col or "양호" in signal_col:
-                    level, label = "green", "🟢 양호"
-                elif "🟡" in signal_col or "주의" in signal_col:
-                    level, label = "yellow", "🟡 주의"
-                elif "🔴" in signal_col or "위험" in signal_col:
-                    level, label = "red", "🔴 위험"
                 parsed[key] = {"level": level, "label": label, "reason": reason_col}
                 break
 
