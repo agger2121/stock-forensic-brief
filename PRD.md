@@ -58,8 +58,12 @@ stock-forensic-brief/
 │   ├── flow_adapter.py           # 수급 수집 어댑터 (MVP: 네이버 금융 / 확장: 한투 API)
 │   ├── market_analyzer.py        # 네이버 시가총액/현재가 + yfinance 일봉 + pandas 기술적 지표 + flow_adapter 결합
 │   ├── news_fetcher.py           # 공시 및 구글 뉴스 RSS 수집·중복 제거
-│   ├── ai_reporter.py            # Gemini API 호출(Markdown 생성), 환각 방지 프롬프트 적용, 파이썬 HTML 렌더링
-│   └── dashboard_builder.py      # 관심종목 4대 축 신호등·핵심 지표 비교 대시보드(output/index.html) 자동 생성
+│   ├── ai_reporter.py            # Gemini API 호출(Markdown 생성), 표 자동 보정, 환각 방지 프롬프트, 파이썬 HTML 렌더링
+│   ├── dashboard_builder.py      # 관심종목 4대 축 신호등·핵심 지표 비교 대시보드(output/index.html) 자동 생성
+│   └── telegram_notifier.py      # 텔레그램 주간 요약 알림 및 웹 대시보드 링크 자동 발송
+├── .github/
+│   └── workflows/
+│       └── weekly_report.yml     # 매주 금요일 장 마감 후 자동 분석 → GitHub Pages 배포 → 텔레그램 알림 워크플로우
 ├── data/
 │   ├── raw/                      # [Raw Layer] corp_codes.json, 종목별 OpenDART 전체 재무제표 JSON 및 공시 원문 캐시
 │   └── processed/                # [Processed Layer] 정제·계산 완료된 통합 분석 스냅샷 JSON
@@ -229,4 +233,5 @@ def fetch_investor_flow(ticker: str, days: int = 60) -> list[dict]:
 | **Phase 1-3** | 시장·수급·뉴스 | ✅ 완료 | `flow_adapter.py` + `market_analyzer.py` + `news_fetcher.py` 개발 / 네이버 증권 JSON 시세·수급, 차트 지표, 중복 제거 뉴스 검증 완료 |
 | **Phase 1-4** | AI 브리핑 통합 (MVP 완료) | ✅ 완료 | `ai_reporter.py` + `templates/report_template.html` + `main.py` 통합 / 실리콘투(`257720`) 및 삼성전자(`005930`, 반도체 업종) `.md`/`.html` 리포트 생성 및 주석 억원 사전 환산 검증 완료 |
 | **Phase 2-1** | 다중 종목·업종·대시보드 확장 | ✅ 완료 | `main.py --all` 일괄 실행(부분 실패 방어·키 마스킹), `output/index.html` 종합 비교 대시보드 및 양방향 링크, 4대 업종(`distribution_export`, `semiconductor_mfg`, `bio_healthcare`, `construction_plant`) 주석 규칙 고도화 및 실리콘투·삼성전자·파마리서치 3종목 일괄 검증 완료 |
-| **Phase 2-2** | 자동화·알림·어댑터 확장 | ⏳ 예정 | GitHub Actions 주간 자동 실행, GitHub Pages 웹 대시보드 배포 및 텔레그램 요약 알림 연결, (선택) 한국투자증권 오픈API 수급 어댑터 교체 |
+| **Phase 2-2** | 자동화·웹 배포·알림 확장 | ✅ 완료 | GitHub Actions 매주 금요일 자동 실행(`.github/workflows/weekly_report.yml`), GitHub Pages 무료 웹 대시보드 자동 배포, 텔레그램 주간 요약·링크 알림(`modules/telegram_notifier.py`), Markdown 표 자동 보정 및 대시보드 신호등 파서 안전장치 검증 완료 |
+| **Phase 3 (선택)** | 증권사 API 어댑터 확장 | ⏳ 선택 | 네이버 수급 어댑터에서 한국투자증권 오픈API(`KisFlowAdapter`)로 교체 (`FLOW_PROVIDER=kis` 스위치 전환) |
